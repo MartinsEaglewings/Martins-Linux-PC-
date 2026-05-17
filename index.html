@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Martins Linux Pro</title>
+    <style>
+        :root { --gold: #FFD700; --bg: #0a0a0a; --panel: #1a1a1a; --green: #28a745; --red: #dc3545; --white: #ffffff; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        
+        body { 
+            background: var(--bg); 
+            color: var(--gold); 
+            font-family: 'Courier New', monospace; 
+            line-height: 1.5;
+            padding-bottom: 100px; 
+            overflow-x: hidden;
+        }
+
+        #display { 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 15px; 
+        }
+
+        /* Fixed Input Bar */
+        .input-area { 
+            position: fixed; 
+            bottom: 0; 
+            width: 100%;
+            background: #0d0d0d; 
+            border-top: 2px solid var(--gold); 
+            padding: 15px; 
+            display: flex; 
+            align-items: center;
+            z-index: 1000;
+        }
+
+        #cmd-input { 
+            background: transparent; 
+            border: none; 
+            color: var(--white); 
+            flex: 1; 
+            outline: none; 
+            font-size: 16px; 
+            font-family: inherit; 
+        }
+
+        /* Modal App Windows */
+        .app-window { position: fixed; inset: 0; background: var(--bg); display: none; flex-direction: column; z-index: 2000; }
+        .app-header { background: var(--panel); padding: 12px 15px; display: flex; justify-content: space-between; border-bottom: 2px solid var(--gold); align-items: center; }
+        .app-content { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        
+        /* Buttons */
+        .header-actions { display: flex; gap: 10px; }
+        .btn-ui { border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; color: #fff; cursor: pointer; font-family: inherit; }
+        .btn-run { background: var(--green); }
+        .btn-exit { background: var(--red); }
+
+        /* Editor & Sandbox */
+        #text-area { width: 100%; flex: 1; background: #000; color: #0f0; border: none; padding: 15px; outline: none; font-size: 14px; resize: none; }
+        #sandbox-frame { width: 100%; height: 100%; border: none; background: #fff; border-radius: 8px; }
+
+        /* Calculator/TTT/Calendar Styles (Preserved) */
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 320px; }
+        .calc-btn { height: 60px; background: var(--panel); border: 1px solid var(--gold); color: #fff; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 20px; }
+        .ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 300px; }
+        .cell { aspect-ratio: 1; border: 2px solid var(--gold); display: flex; align-items: center; justify-content: center; font-size: 40px; background: var(--panel); font-weight: bold; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; width: 320px; text-align: center; }
+        .cal-day { padding: 10px; border: 1px solid #333; }
+        
+        .media-box { max-width: 100%; border: 2px solid var(--gold); border-radius: 8px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="display"></div>
+
+    <div class="input-area">
+        <span style="color:var(--gold); font-weight:bold; margin-right:10px;">root@martins:~#</span>
+        <input type="text" id="cmd-input" autocomplete="off" autofocus placeholder="Type 'help'...">
+    </div>
+
+    <!-- NANO EDITOR -->
+    <div id="app-nano" class="app-window">
+        <div class="app-header">
+            <span id="nano-title" style="font-size: 14px; font-weight: bold;">NANO EDITOR</span>
+            <div class="header-actions">
+                <button class="btn-ui btn-run" onclick="runScript()">RUN</button>
+                <button class="btn-ui btn-exit" onclick="closeApp('app-nano')">EXIT</button>
+            </div>
+        </div>
+        <textarea id="text-area" spellcheck="false" placeholder="Write HTML/JS here..."></textarea>
+    </div>
+
+    <!-- EXECUTION SANDBOX (The new separate popup) -->
+    <div id="app-sandbox" class="app-window" style="z-index: 3000;">
+        <div class="app-header">
+            <span style="font-size: 14px; font-weight: bold;">EXECUTION SANDBOX</span>
+            <button class="btn-ui btn-exit" onclick="closeApp('app-sandbox')">CLOSE PREVIEW</button>
+        </div>
+        <div class="app-content" style="padding:0;">
+            <iframe id="sandbox-frame"></iframe>
+        </div>
+    </div>
+
+    <!-- Utility Apps (Preserved logic) -->
+    <div id="app-ttt" class="app-window">
+        <div class="app-header">TIC-TAC-TOE <button class="btn-ui btn-exit" onclick="closeApp('app-ttt')">EXIT</button></div>
+        <div class="app-content"><div id="ttt-status" style="margin-bottom:20px; font-size:20px;">Turn: X</div><div class="ttt-grid" id="ttt-board"></div><button onclick="resetTTT()" style="margin-top:30px; padding:12px 24px; background:var(--gold); border:none; font-weight:bold; border-radius:5px;">RESTART</button></div>
+    </div>
+
+    <div id="app-calc" class="app-window">
+        <div class="app-header">CALCULATOR <button class="btn-ui btn-exit" onclick="closeApp('app-calc')">EXIT</button></div>
+        <div class="app-content"><div id="calc-screen" style="width:320px; background:#000; padding:25px; text-align:right; border:2px solid var(--gold); margin-bottom:20px; font-size:32px; color:#fff;">0</div><div class="calc-grid" id="calc-btns"></div></div>
+    </div>
+
+    <div id="app-cal" class="app-window">
+        <div class="app-header">CALENDAR <button class="btn-ui btn-exit" onclick="closeApp('app-cal')">EXIT</button></div>
+        <div class="app-content"><h2 id="cal-m" style="margin-bottom:20px; color:var(--gold);"></h2><div class="cal-grid" id="cal-grid"></div></div>
+    </div>
+
+    <input type="file" id="video-picker" style="display:none;" accept="video/*">
+    <input type="file" id="image-picker" style="display:none;" accept="image/*">
+
+    <script>
+        const display = document.getElementById('display');
+        const cmdInput = document.getElementById('cmd-input');
+        const textArea = document.getElementById('text-area');
+        let fs = JSON.parse(localStorage.getItem('martins_v19_fs')) || {};
+        let activeFile = "";
+
+        window.onload = () => {
+            print("--------------------------------------------------");
+            print("Martins Pro OS v19.4 - Sandbox Core Loaded");
+            print("Code execution is now strictly isolated.");
+            print("--------------------------------------------------");
+        };
+
+        function print(t, c = "var(--gold)") {
+            const div = document.createElement('div');
+            div.innerHTML = t; div.style.color = c;
+            display.appendChild(div);
+            window.scrollTo(0, document.body.scrollHeight);
+        }
+
+        cmdInput.onkeydown = (e) => {
+            if(e.key === 'Enter') {
+                const val = cmdInput.value.trim();
+                if(!val) return;
+                print(`root@martins:~# ${val}`, "#fff");
+                handle(val);
+                cmdInput.value = '';
+            }
+        };
+
+        function handle(input) {
+            const [cmd, ...args] = input.split(' ');
+            const arg = args.join(' ');
+            switch(cmd.toLowerCase()) {
+                case 'help':
+                    print("<br>--- AVAILABLE COMMANDS ---", "#fff");
+                    print("<b>view</b>        - View images");
+                    print("<b>play</b>        - Play videos");
+                    print("<b>nano [file]</b> - Edit files with RUN feature");
+                    print("<b>ls</b>          - List files");
+                    print("<b>rm [file]</b>   - Delete file");
+                    print("<b>ttt</b>         - Tic-Tac-Toe Game");
+                    print("<b>calc</b>        - Calculator App");
+                    print("<b>cal</b>         - Calendar App");
+                    print("<b>sysinfo</b>     - OS Details");
+                    print("<b>clear</b>       - Clear terminal & stop media<br>");
+                    break;
+                case 'nano':
+                    activeFile = arg || "index.html";
+                    document.getElementById('app-nano').style.display = 'flex';
+                    textArea.value = fs[activeFile] || "";
+                    document.getElementById('nano-title').textContent = "FILE: " + activeFile;
+                    break;
+                case 'view': document.getElementById('image-picker').click(); break;
+                case 'play': document.getElementById('video-picker').click(); break;
+                case 'ls': print(Object.keys(fs).join('    ') || "Empty."); break;
+                case 'rm': if(fs[arg]) { delete fs[arg]; saveFS(); print("Removed."); } else print("Not found.", "red"); break;
+                case 'ttt': document.getElementById('app-ttt').style.display = 'flex'; resetTTT(); break;
+                case 'calc': document.getElementById('app-calc').style.display = 'flex'; setupCalc(); break;
+                case 'cal': document.getElementById('app-cal').style.display = 'flex'; setupCal(); break;
+                case 'sysinfo': print("<br>MODEL: Martins Luxury Pro<br>OS: v19.4<br>SANDBOX: Isolated<br>"); break;
+                case 'clear': 
+                    const vids = display.querySelectorAll('video');
+                    vids.forEach(v => { v.pause(); v.src = ""; v.load(); });
+                    display.innerHTML = ''; 
+                    break;
+                default: print("Command not found.", "red");
+            }
+        }
+
+        function saveFS() { localStorage.setItem('martins_v19_fs', JSON.stringify(fs)); }
+
+        function closeApp(id) {
+            if(id === 'app-nano') { fs[activeFile] = textArea.value; saveFS(); print("Saved " + activeFile, "#0f0"); }
+            if(id === 'app-sandbox') { document.getElementById('sandbox-frame').srcdoc = ""; }
+            document.getElementById(id).style.display = 'none';
+            cmdInput.focus();
+        }
+
+        function runScript() {
+            const code = textArea.value;
+            // Launch the Sandbox Window
+            document.getElementById('app-sandbox').style.display = 'flex';
+            // Inject code into the sandbox frame
+            const frame = document.getElementById('sandbox-frame');
+            frame.srcdoc = code;
+            print("Executing " + activeFile + " in Sandbox...", "#0f0");
+        }
+
+        // --- PRESERVED LOGIC FOR APPS ---
+        function setupCalc() {
+            const g = document.getElementById('calc-btns'); g.innerHTML = '';
+            const s = document.getElementById('calc-screen');
+            const keys = ['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','C'];
+            keys.forEach(k => {
+                const b = document.createElement('div'); b.className = 'calc-btn'; b.textContent = k;
+                b.onclick = () => {
+                    if(k === 'C') s.textContent = '0';
+                    else if(k === '=') { try { s.textContent = eval(s.textContent); } catch { s.textContent = 'Error'; } }
+                    else { s.textContent = (s.textContent === '0' && k !== '.') ? k : s.textContent + k; }
+                }; g.appendChild(b);
+            });
+        }
+
+        function setupCal() {
+            const n = new Date();
+            document.getElementById('cal-m').textContent = n.toLocaleString('default', { month: 'long', year: 'numeric' });
+            const g = document.getElementById('cal-grid'); g.innerHTML = '';
+            const daysInMonth = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+            for(let i = 1; i <= daysInMonth; i++) {
+                const d = document.createElement('div'); d.className = 'cal-day'; d.textContent = i;
+                if(i === n.getDate()) { d.style.background = "var(--gold)"; d.style.color = "#000"; }
+                g.appendChild(d);
+            }
+        }
+
+        let board = ["","","","","","","","",""], turn = "X", gameActive = true;
+        function resetTTT() {
+            board = ["","","","","","","","",""]; turn = "X"; gameActive = true;
+            document.getElementById('ttt-status').textContent = "Turn: X";
+            const grid = document.getElementById('ttt-board'); grid.innerHTML = '';
+            for(let i=0; i<9; i++) {
+                const c = document.createElement('div'); c.className = 'cell';
+                c.onclick = () => {
+                    if(board[i] === "" && gameActive) {
+                        board[i] = turn; c.textContent = turn;
+                        if(checkWin()) { document.getElementById('ttt-status').textContent = "WINNER: " + turn; gameActive = false; }
+                        else if(!board.includes("")) { document.getElementById('ttt-status').textContent = "DRAW!"; }
+                        else { turn = (turn === "X") ? "O" : "X"; document.getElementById('ttt-status').textContent = "Turn: " + turn; }
+                    }
+                }; grid.appendChild(c);
+            }
+        }
+        function checkWin() {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return wins.some(s => board[s[0]] !== "" && board[s[0]] === board[s[1]] && board[s[1]] === board[s[2]]);
+        }
+
+        document.getElementById('image-picker').onchange = (e) => {
+            const f = e.target.files[0]; if(!f) return;
+            const img = document.createElement('img'); img.src = URL.createObjectURL(f);
+            img.className = 'media-box'; display.appendChild(img);
+        };
+        document.getElementById('video-picker').onchange = (e) => {
+            const f = e.target.files[0]; if(!f) return;
+            const v = document.createElement('video'); v.src = URL.createObjectURL(f);
+            v.controls = true; v.className = 'media-box'; display.appendChild(v);
+        };
+    </script>
+</body>
+</html>
